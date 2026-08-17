@@ -1,7 +1,8 @@
 venv/
+.venv/
 __pycache__/
 *.pyc
 .env
-data/runbooks/
-data/extracted_incidents/
-data/chroma_store/
+**/data/runbooks/
+**/data/extracted_incidents/
+**/data/chroma_store/
