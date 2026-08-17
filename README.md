@@ -1,4 +1,4 @@
-# PS275 — Automated Runbook Generator
+Automated Runbook Generator
 
 A Generative AI pipeline that converts resolved incidents (tickets + postmortems + logs) into reusable, validated operational runbooks — for both SRE/infrastructure and cybersecurity incident types.
 
