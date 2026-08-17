@@ -1,0 +1,8 @@
+{
+  "incident_id": "inc_seed001",
+  "title": "API latency spike due to DB connection pool exhaustion",
+  "ticket_text": "P1: api-gateway p99 latency jumped from 200ms to 8s starting 14:02 UTC. Multiple downstream services timing out. On-call paged.",
+  "postmortem_text": "Root cause: a deploy at 13:58 UTC introduced a new endpoint that opened a DB connection per request without releasing it back to the pool, exhausting the Postgres connection pool (max 100 connections) within 4 minutes. Symptoms: api-gateway pods showing 'FATAL: remaining connection slots are reserved' in logs, p99 latency alert fired, error rate on /checkout jumped to 22%. Diagnosis: checked Grafana DB connections panel, saw pool at 100/100. Checked recent deploys via `kubectl rollout history`, found the 13:58 deploy. Rolled back with `kubectl rollout undo deployment/api-gateway`. Connection count dropped back to ~40/100 within 90 seconds, latency normalized within 3 minutes. Follow-up: added connection pool alerting at 80% threshold, fixed the leaking endpoint to use context-managed connections.",
+  "log_snippets": "13:58:02 deploy api-gateway v2.14.0\n14:02:11 ERROR FATAL: remaining connection slots are reserved for non-replication superuser connections\n14:02:15 ALERT p99_latency_ms=8021 threshold=500\n14:05:40 kubectl rollout undo deployment/api-gateway\n14:07:02 INFO connection pool utilization: 41/100\n14:08:50 INFO p99_latency_ms=210",
+  "source": "seed_data"
+}

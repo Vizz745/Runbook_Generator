@@ -1,0 +1,8 @@
+{
+  "incident_id": "inc_seed003",
+  "title": "Checkout service errors due to Postgres connection pool exhaustion",
+  "ticket_text": "P1: checkout-service throwing 500s starting 09:41 UTC, error rate 18%. Customers unable to complete purchases. On-call paged.",
+  "postmortem_text": "Root cause: a background job deployed at 09:35 UTC opened DB connections in a retry loop without closing them on failure, exhausting the Postgres connection pool (max 150 connections) within 6 minutes. Symptoms: checkout-service logs showing 'FATAL: remaining connection slots are reserved for non-replication superuser connections', 500 error rate on /checkout/submit spiking to 18%. Diagnosis: checked Grafana DB connections panel, saw pool at 148/150. Checked recent deploys via `kubectl rollout history deployment/checkout-service`, found the 09:35 deploy of the retry-job container. Rolled back with `kubectl rollout undo deployment/checkout-service`. Connection count dropped back to ~30/150 within 2 minutes, error rate normalized within 4 minutes. Follow-up: fixed the retry loop to properly release connections in a finally block, added connection pool alerting.",
+  "log_snippets": "09:35:10 deploy checkout-service v3.2.1\n09:41:02 ERROR FATAL: remaining connection slots are reserved for non-replication superuser connections\n09:41:20 ALERT checkout_error_rate=18.2% threshold=2%\n09:44:55 kubectl rollout undo deployment/checkout-service\n09:46:40 INFO connection pool utilization: 31/150\n09:47:50 INFO checkout_error_rate=0.4%",
+  "source": "seed_data_dedup_test"
+}

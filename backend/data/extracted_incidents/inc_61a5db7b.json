@@ -1,0 +1,38 @@
+{
+  "incident_id": "inc_61a5db7b",
+  "title": "Payment service certificate expiration due to missing web server reload",
+  "symptoms": [
+    "payments.example.com showing certificate errors in browsers",
+    "all payment traffic blocked starting at 03:14"
+  ],
+  "systems_affected": [
+    "payments.example.com",
+    "nginx/load-balancer"
+  ],
+  "severity": "critical",
+  "root_cause": "The certificate renewal script successfully updated the certificate file on disk, but did not reload or restart the web server/load balancer process, causing it to continue serving the old, expired certificate from memory.",
+  "diagnostic_steps_taken": [
+    "Checked renewal cron job logs and verified the renewal job reported success two days prior",
+    "Manually checked the certificate actually being served and compared it against the certificate store on disk"
+  ],
+  "remediation_actions": [
+    "Manually reloaded the load balancer so it picked up the new certificate",
+    "Restored the service"
+  ],
+  "commands_or_queries_used": [
+    "openssl s_client -connect payments.example.com:443"
+  ],
+  "lessons_identified": [
+    "The renewal script updates the certificate file but lacks a command to reload or restart the web server/load balancer process",
+    "No automated check existed to compare the certificate actually being served live against the certificate on disk",
+    "Previous monitoring only checked whether the renewal job succeeded or failed, with no verification that a successful renewal took effect on the live endpoint"
+  ],
+  "tags": [
+    "certificate",
+    "cron",
+    "ssl",
+    "payments",
+    "nginx",
+    "expired"
+  ]
+}

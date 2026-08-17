@@ -1,0 +1,8 @@
+{
+  "incident_id": "inc_seed002",
+  "title": "Credential stuffing attack against login endpoint",
+  "ticket_text": "SEC-P2: WAF flagged a spike in failed login attempts against /auth/login, ~4,000 attempts/min from a distributed set of ~800 IPs, starting 02:14 UTC. Suspected credential stuffing.",
+  "postmortem_text": "Root cause: automated credential stuffing campaign using a leaked password list, distributed across a botnet to evade per-IP rate limiting. Detected via SIEM alert on failed-login rate anomaly. Diagnosis: pulled auth logs, confirmed failure rate of 97% with user-agent patterns consistent with scripted requests (headless browser signatures), cross-referenced source IPs against known bad-IP threat feed (matched 62%). Remediation: enabled CAPTCHA challenge on /auth/login via WAF rule, temporarily lowered per-IP and per-account rate limit thresholds, force-reset passwords for the ~140 accounts with successful logins during the window, notified affected users. Verified attack traffic dropped to baseline within 20 minutes of CAPTCHA rollout. Follow-up: added breached-password check (e.g. HaveIBeenPwned range API) at signup/login, enabled persistent bot-detection scoring.",
+  "log_snippets": "02:14:03 WAF_ALERT rule=login_failure_rate value=4021/min threshold=500/min\n02:15:10 SIEM anomaly_score=0.94 source=auth-service\n02:20:44 waf rule enabled: captcha_challenge /auth/login\n02:22:00 rate_limit updated: per_ip=5/min per_account=3/min\n02:41:15 INFO login_failure_rate=180/min (baseline)",
+  "source": "seed_data"
+}

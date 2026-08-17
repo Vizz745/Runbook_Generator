@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Runbook Generator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0d13;
+    --bg-2: #0d1119;
+    --panel: rgba(255,255,255,0.035);
+    --panel-solid: #12161f;
+    --panel-raised: #171c27;
+    --border: rgba(255,255,255,0.09);
+    --border-strong: rgba(255,255,255,0.16);
+    --text: #eef1f7;
+    --text-dim: #b0b9c9;
+    --muted: #7c8494;
+    --muted-dim: #4d5566;
+
+    --accent-1: #8b7bff;
+    --accent-2: #22d3ee;
+    --accent-grad: linear-gradient(120deg, var(--accent-1), var(--accent-2));
+    --accent-glow: rgba(139, 123, 255, 0.25);
+
+    --new: #3ddc9b;
+    --matched: #ffb454;
+    --crit: #fb6f7f;
+    --high: #ff9a52;
+    --med: #ffc266;
+    --low: #7c8494;
+
+    --font-display: 'Space Grotesk', sans-serif;
+    --font-body: 'Inter', system-ui, sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+
+  html, body { height: 100%; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 15px;
+    line-height: 1.6;
+    position: relative;
+    overflow-x: hidden;
+  }
+
+  body::before, body::after {
+    content: "";
+    position: fixed;
+    width: 640px; height: 640px;
+    border-radius: 50%;
+    filter: blur(120px);
+    opacity: 0.14;
+    z-index: 0;
+    pointer-events: none;
+  }
+  body::before { background: var(--accent-1); top: -220px; left: -180px; }
+  body::after { background: var(--accent-2); bottom: -260px; right: -200px; }
+
+  header {
+    position: sticky; top: 0; z-index: 20;
+    backdrop-filter: blur(14px);
+    background: rgba(10, 13, 19, 0.72);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 32px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand .mark {
+    width: 30px; height: 30px; border-radius: 8px;
+    background: var(--accent-grad);
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--font-display); font-weight: 700; font-size: 0.85rem;
+    color: #08090d;
+    box-shadow: 0 0 24px var(--accent-glow);
+  }
+  .brand h1 {
+    font-family: var(--font-display); font-size: 1.05rem; font-weight: 600;
+    margin: 0; letter-spacing: -0.01em;
+  }
+
+  .conn {
+    display: flex; align-items: center; gap: 7px;
+    font-family: var(--font-mono); font-size: 0.7rem;
+    letter-spacing: 0.06em; color: var(--muted); text-transform: uppercase;
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted-dim); flex-shrink: 0; }
+  .dot.on { background: var(--new); box-shadow: 0 0 8px var(--new); }
+  .dot.off { background: var(--crit); box-shadow: 0 0 8px var(--crit); }
+
+  main { max-width: 880px; margin: 0 auto; padding: 32px 28px 100px; position: relative; z-index: 1; }
+
+  .intro { color: var(--text-dim); font-size: 0.95rem; margin: 6px 0 28px; max-width: 620px; }
+
+  .tabs {
+    display: inline-flex; border: 1px solid var(--border); border-radius: 10px;
+    padding: 4px; background: var(--panel); backdrop-filter: blur(8px); margin-bottom: 28px;
+  }
+  .tab {
+    padding: 9px 22px; font-family: var(--font-display); font-size: 0.82rem; font-weight: 600;
+    color: var(--muted); background: none; border: none; border-radius: 7px; cursor: pointer;
+    transition: color 0.2s, background 0.2s;
+  }
+  .tab.active { color: var(--bg); background: var(--accent-grad); }
+  .tab:not(.active):hover { color: var(--text); }
+  .view { display: none; }
+  .view.active { display: block; }
+
+  .screen-stack { position: relative; min-height: 200px; }
+  .screen { display: none; animation: screenIn 0.42s cubic-bezier(.2,.8,.2,1); }
+  .screen.active { display: block; }
+  @keyframes screenIn {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .sec-label {
+    font-family: var(--font-mono); font-size: 0.72rem; font-weight: 500;
+    letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-1);
+    margin: 28px 0 12px; display: flex; align-items: center; gap: 8px;
+  }
+  .sec-label:first-child { margin-top: 0; }
+  .sec-label::after {
+    content: ""; flex: 1; height: 1px;
+    background: linear-gradient(90deg, var(--border-strong), transparent);
+  }
+
+  .card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 16px; padding: 28px; backdrop-filter: blur(10px);
+  }
+
+  label.field-label {
+    display: flex; align-items: center; gap: 6px;
+    font-family: var(--font-display); font-size: 0.82rem; font-weight: 600;
+    color: var(--text); margin: 20px 0 8px;
+  }
+  label.field-label:first-child { margin-top: 0; }
+  label.field-label .req {
+    font-family: var(--font-mono); font-size: 0.65rem; font-weight: 500;
+    color: var(--crit); text-transform: uppercase;
+    border: 1px solid rgba(251,111,127,0.35); background: rgba(251,111,127,0.08);
+    padding: 1px 6px; border-radius: 4px;
+  }
+  label.field-label .opt {
+    font-family: var(--font-mono); font-size: 0.65rem; font-weight: 400;
+    color: var(--muted); text-transform: uppercase;
+  }
+
+  textarea {
+    width: 100%; min-height: 108px;
+    font-family: var(--font-mono); font-size: 0.86rem; line-height: 1.55;
+    padding: 14px; background: rgba(255,255,255,0.025);
+    border: 1px solid var(--border); border-radius: 10px; color: var(--text);
+    resize: vertical; transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  textarea::placeholder { color: var(--muted-dim); }
+  textarea:focus {
+    outline: none; border-color: var(--accent-1); box-shadow: 0 0 0 3px var(--accent-glow);
+  }
+
+  button.primary {
+    margin-top: 26px; padding: 13px 28px;
+    font-family: var(--font-display); font-size: 0.9rem; font-weight: 600;
+    cursor: pointer; background: var(--accent-grad); color: #0a0d13;
+    border: none; border-radius: 10px; box-shadow: 0 4px 20px var(--accent-glow);
+    transition: transform 0.15s, box-shadow 0.15s;
+  }
+  button.primary:hover { transform: translateY(-1px); box-shadow: 0 6px 28px var(--accent-glow); }
+  button.primary:active { transform: translateY(0); }
+  button.primary:disabled { opacity: 0.45; cursor: not-allowed; transform: none; box-shadow: none; }
+
+  button.ghost {
+    font-family: var(--font-display); font-size: 0.82rem; font-weight: 600;
+    color: var(--text-dim); background: var(--panel); border: 1px solid var(--border);
+    border-radius: 9px; padding: 9px 18px; cursor: pointer;
+    transition: border-color 0.2s, color 0.2s;
+  }
+  button.ghost:hover { border-color: var(--accent-1); color: var(--text); }
+
+  .pipeline-screen { display: flex; flex-direction: column; align-items: center; padding: 70px 20px; text-align: center; }
+  .pipeline-title { font-family: var(--font-display); font-size: 1.1rem; font-weight: 600; margin-bottom: 36px; color: var(--text); }
+  .pipeline-stages { display: flex; flex-direction: column; gap: 18px; width: 100%; max-width: 360px; }
+  .pstage {
+    display: flex; align-items: center; gap: 14px;
+    font-family: var(--font-mono); font-size: 0.85rem; color: var(--muted-dim);
+    transition: color 0.3s;
+  }
+  .pstage .ring {
+    width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--muted-dim);
+    flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+    transition: border-color 0.3s, background 0.3s;
+  }
+  .pstage.active { color: var(--text); }
+  .pstage.active .ring { border-color: var(--accent-1); box-shadow: 0 0 12px var(--accent-glow); animation: pulse 1s infinite; }
+  .pstage.done { color: var(--text-dim); }
+  .pstage.done .ring { border-color: var(--new); background: var(--new); }
+  .pstage.done .ring::after { content: "✓"; font-size: 0.7rem; color: #08090d; font-weight: 700; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+  .led {
+    display: inline-flex; align-items: center; gap: 7px;
+    font-family: var(--font-mono); font-size: 0.72rem; font-weight: 500;
+    letter-spacing: 0.05em; text-transform: uppercase;
+    padding: 5px 12px 5px 9px; border-radius: 20px;
+    border: 1px solid var(--border); background: var(--panel-raised);
+  }
+  .led .dot { width: 6px; height: 6px; }
+  .led.new { color: var(--new); border-color: rgba(61,220,155,0.3); background: rgba(61,220,155,0.08); }
+  .led.new .dot { background: var(--new); box-shadow: 0 0 6px var(--new); }
+  .led.matched { color: var(--matched); border-color: rgba(255,180,84,0.3); background: rgba(255,180,84,0.08); }
+  .led.matched .dot { background: var(--matched); box-shadow: 0 0 6px var(--matched); }
+
+  .sev {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-family: var(--font-mono); font-size: 0.68rem; font-weight: 500;
+    letter-spacing: 0.05em; text-transform: uppercase; padding: 3px 10px; border-radius: 20px;
+  }
+  .sev::before { content: ""; width: 5px; height: 5px; border-radius: 50%; }
+  .sev.critical { color: var(--crit); background: rgba(251,111,127,0.1); }
+  .sev.critical::before { background: var(--crit); box-shadow: 0 0 5px var(--crit); }
+  .sev.high { color: var(--high); background: rgba(255,154,82,0.1); }
+  .sev.high::before { background: var(--high); box-shadow: 0 0 5px var(--high); }
+  .sev.medium { color: var(--med); background: rgba(255,194,102,0.1); }
+  .sev.medium::before { background: var(--med); box-shadow: 0 0 5px var(--med); }
+  .sev.low { color: var(--muted); background: rgba(124,132,148,0.1); }
+  .sev.low::before { background: var(--muted); }
+  .sev.unknown { color: var(--muted); background: rgba(124,132,148,0.1); }
+  .sev.unknown::before { background: var(--muted-dim); }
+
+  .back-row { margin-bottom: 20px; }
+
+  .rb { border: 1px solid var(--border); border-radius: 16px; background: var(--panel); backdrop-filter: blur(10px); overflow: hidden; }
+  .rb-head {
+    padding: 26px 28px 20px; border-bottom: 1px solid var(--border);
+    background: linear-gradient(180deg, rgba(139,123,255,0.06), transparent);
+  }
+  .rb-head-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .rb-title { font-family: var(--font-display); font-size: 1.3rem; font-weight: 600; margin: 0 0 8px; color: var(--text); letter-spacing: -0.01em; }
+  .rb-meta { font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); display: flex; gap: 18px; flex-wrap: wrap; align-items: center; }
+  .rb-meta b { color: var(--text-dim); font-weight: 500; }
+
+  .rb-body { padding: 8px 28px 28px; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    font-family: var(--font-mono); font-size: 0.75rem; padding: 5px 12px; border-radius: 20px;
+    background: var(--panel-raised); border: 1px solid var(--border); color: var(--text-dim);
+  }
+  .chip.tag { color: var(--accent-1); border-color: rgba(139,123,255,0.25); background: rgba(139,123,255,0.07); }
+
+  .step-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+  .step {
+    position: relative; border: 1px solid var(--border); border-radius: 12px;
+    padding: 16px 18px 16px 20px; background: var(--panel-raised); transition: border-color 0.2s;
+  }
+  .step:hover { border-color: var(--border-strong); }
+  .step::before {
+    content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px;
+    border-radius: 2px; background: var(--accent-grad);
+  }
+  .step-action { font-size: 0.94rem; color: var(--text); margin-bottom: 8px; font-weight: 500; }
+  .step-num {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 20px; height: 20px; border-radius: 50%; background: var(--accent-grad);
+    color: #0a0d13; font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; margin-right: 10px;
+  }
+  .step-row { font-size: 0.82rem; color: var(--text-dim); margin-top: 6px; display: flex; gap: 7px; padding-left: 30px; }
+  .step-row .k { font-family: var(--font-mono); text-transform: uppercase; font-size: 0.66rem; letter-spacing: 0.05em; flex-shrink: 0; padding-top: 2px; font-weight: 600; }
+  .step-row.validate .k { color: var(--new); }
+  .step-row.rollback .k { color: var(--high); }
+
+  .plain-list { margin: 0; padding-left: 20px; color: var(--text-dim); font-size: 0.9rem; }
+  .plain-list li { margin-bottom: 8px; }
+  .plain-list li::marker { color: var(--accent-1); }
+
+  .escalation-box {
+    position: relative; border: 1px solid var(--border); background: rgba(251,111,127,0.06);
+    border-radius: 12px; padding: 16px 18px 16px 20px; font-size: 0.9rem; color: var(--text);
+  }
+  .escalation-box::before {
+    content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px;
+    border-radius: 2px; background: var(--crit);
+  }
+
+  details.sim-scores { margin-top: 16px; }
+  details.sim-scores summary {
+    cursor: pointer; font-family: var(--font-mono); font-size: 0.72rem; color: var(--muted);
+    letter-spacing: 0.04em; text-transform: uppercase; outline: none;
+  }
+  details.sim-scores summary:hover { color: var(--text-dim); }
+  .score-row {
+    font-family: var(--font-mono); font-size: 0.78rem; display: flex; justify-content: space-between;
+    padding: 6px 0; color: var(--muted); border-bottom: 1px solid var(--border);
+  }
+  .score-row b { color: var(--text-dim); }
+  .score-row.pass { color: var(--new); }
+
+  .rb-footer { padding: 16px 28px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 10px; }
+  a.raw-link {
+    font-family: var(--font-display); font-size: 0.78rem; font-weight: 600;
+    color: var(--text-dim); text-decoration: none; border: 1px solid var(--border);
+    padding: 8px 16px; border-radius: 9px; transition: border-color 0.2s, color 0.2s;
+  }
+  a.raw-link:hover { color: var(--text); border-color: var(--accent-1); }
+  a.raw-link.pdf { color: var(--accent-1); border-color: rgba(139,123,255,0.3); background: rgba(139,123,255,0.06); }
+  a.raw-link.pdf:hover { border-color: var(--accent-1); box-shadow: 0 0 16px var(--accent-glow); }
+
+  .error-box {
+    margin-top: 20px; border: 1px solid rgba(251,111,127,0.35); background: rgba(251,111,127,0.08);
+    color: var(--crit); padding: 14px 18px; border-radius: 12px; font-family: var(--font-mono); font-size: 0.82rem;
+  }
+
+  .search-bar {
+    display: flex; align-items: center; gap: 10px; border: 1px solid var(--border);
+    background: var(--panel); backdrop-filter: blur(8px); border-radius: 12px; padding: 13px 16px; margin-bottom: 20px;
+  }
+  .search-bar .prompt { color: var(--accent-1); font-family: var(--font-mono); }
+  .search-bar input { flex: 1; background: none; border: none; color: var(--text); font-family: var(--font-body); font-size: 0.92rem; }
+  .search-bar input::placeholder { color: var(--muted-dim); }
+  .search-bar input:focus { outline: none; }
+  .search-count { color: var(--muted-dim); font-family: var(--font-mono); font-size: 0.72rem; }
+
+  .rb-card {
+    border: 1px solid var(--border); border-radius: 14px; background: var(--panel);
+    backdrop-filter: blur(8px); margin-bottom: 12px; cursor: pointer;
+    transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
+  }
+  .rb-card:hover { border-color: var(--border-strong); transform: translateY(-1px); box-shadow: 0 8px 24px rgba(0,0,0,0.25); }
+  .rb-card-head { padding: 17px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .rb-card-title-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .rb-card-title { font-family: var(--font-display); font-size: 0.98rem; font-weight: 600; color: var(--text); }
+  .rb-card-sub { font-family: var(--font-mono); font-size: 0.74rem; color: var(--muted); margin-top: 5px; }
+  .chevron { color: var(--muted-dim); font-family: var(--font-mono); transition: transform 0.2s, color 0.2s; }
+  .rb-card.open .chevron { transform: rotate(90deg); color: var(--accent-1); }
+  .rb-card-detail { display: none; border-top: 1px solid var(--border); }
+  .rb-card.open .rb-card-detail { display: block; }
+
+  .empty-state { text-align: center; padding: 70px 20px; color: var(--muted); font-family: var(--font-mono); font-size: 0.85rem; }
+  .empty-state .glyph { font-size: 1.8rem; color: var(--muted-dim); margin-bottom: 12px; }
+
+  .skeleton {
+    height: 64px; border-radius: 14px;
+    background: linear-gradient(90deg, var(--panel-solid) 25%, var(--panel-raised) 50%, var(--panel-solid) 75%);
+    background-size: 200% 100%; animation: shimmer 1.4s infinite; margin-bottom: 12px;
+  }
+  @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span class="mark">R</span>
+    <h1>Runbook Generator</h1>
+  </div>
+  <div class="conn" id="conn"><span class="dot" id="connDot"></span><span id="connText">Checking...</span></div>
+</header>
+
+<main>
+  <div class="tabs">
+    <button class="tab active" data-view="generate">Generate</button>
+    <button class="tab" data-view="browse">Browse</button>
+  </div>
+
+  <section class="view active" id="view-generate">
+    <div class="screen-stack">
+
+      <div class="screen active" id="screen-form">
+        <p class="intro">Paste an incident ticket, postmortem, and/or logs. The pipeline extracts the incident, checks for an existing runbook via similarity search, and generates or enriches a reusable runbook with validation and rollback guidance.</p>
+
+        <div class="card">
+          <label class="field-label">Ticket text<span class="req">required</span></label>
+          <textarea id="ticket_text" placeholder="e.g. P1: API latency spike, on-call paged..."></textarea>
+
+          <label class="field-label">Postmortem text<span class="opt">optional</span></label>
+          <textarea id="postmortem_text" placeholder="Root cause, diagnosis, remediation steps, retrospective notes..."></textarea>
+
+          <label class="field-label">Log snippets<span class="opt">optional</span></label>
+          <textarea id="log_snippets" placeholder="Raw log lines..."></textarea>
+
+          <button class="primary" id="submitBtn">Generate Runbook</button>
+        </div>
+      </div>
+
+      <div class="screen" id="screen-loading">
+        <div class="pipeline-screen">
+          <div class="pipeline-title">Running the incident-to-runbook pipeline</div>
+          <div class="pipeline-stages" id="pipelineStages">
+            <div class="pstage" data-stage="0"><span class="ring"></span><span>Extracting structured incident</span></div>
+            <div class="pstage" data-stage="1"><span class="ring"></span><span>Checking for existing matches</span></div>
+            <div class="pstage" data-stage="2"><span class="ring"></span><span>Retrieving similar context</span></div>
+            <div class="pstage" data-stage="3"><span class="ring"></span><span>Generalizing runbook</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="screen" id="screen-result">
+        <div class="back-row">
+          <button class="ghost" id="backBtn">← New generation</button>
+        </div>
+        <div id="output"></div>
+      </div>
+
+    </div>
+  </section>
+
+  <section class="view" id="view-browse">
+    <div class="search-bar">
+      <span class="prompt">&gt;</span>
+      <input id="searchInput" placeholder="filter by title, tag, or trigger condition..." />
+      <span class="search-count" id="searchCount"></span>
+    </div>
+    <div id="browseList"></div>
+  </section>
+</main>
+
+<script>
+const API_BASE = "http://localhost:8000/api";
+let allRunbooks = [];
+let browseLoaded = false;
+
+document.querySelectorAll(".tab").forEach(tab => {
+  tab.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+    document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+    tab.classList.add("active");
+    document.getElementById(`view-${tab.dataset.view}`).classList.add("active");
+    if (tab.dataset.view === "browse" && !browseLoaded) loadBrowse();
+  });
+});
+
+function showGenScreen(name) {
+  document.querySelectorAll("#view-generate .screen").forEach(s => s.classList.remove("active"));
+  document.getElementById(`screen-${name}`).classList.add("active");
+}
+document.getElementById("backBtn").addEventListener("click", () => showGenScreen("form"));
+
+async function checkConn() {
+  const dot = document.getElementById("connDot");
+  const text = document.getElementById("connText");
+  try {
+    const res = await fetch(`${API_BASE}/runbooks`);
+    if (!res.ok) throw new Error();
+    dot.className = "dot on";
+    text.textContent = "Online";
+  } catch {
+    dot.className = "dot off";
+    text.textContent = "Offline";
+  }
+}
+checkConn();
+
+function sevClass(sev) {
+  if (!sev) return "unknown";
+  const s = sev.toLowerCase();
+  return ["critical","high","medium","low"].includes(s) ? s : "unknown";
+}
+
+function extractSevWord(text) {
+  const words = ["critical","high","medium","low"];
+  const lower = text.toLowerCase();
+  return words.find(w => lower.includes(w)) || null;
+}
+
+function renderSteps(steps) {
+  if (!steps || !steps.length) return "";
+  return `<ul class="step-list">` + steps.map(s => `
+    <li class="step">
+      <div class="step-action"><span class="step-num">${s.step_number}</span>${escapeHtml(s.action)}</div>
+      <div class="step-row validate"><span class="k">Validate</span><span>${escapeHtml(s.validation)}</span></div>
+      ${s.rollback ? `<div class="step-row rollback"><span class="k">Rollback</span><span>${escapeHtml(s.rollback)}</span></div>` : ""}
+    </li>`).join("") + `</ul>`;
+}
+
+function renderChips(items, cls = "") {
+  if (!items || !items.length) return `<span class="chip">none</span>`;
+  return `<div class="chips">` + items.map(i => `<span class="chip ${cls}">${escapeHtml(i)}</span>`).join("") + `</div>`;
+}
+
+function escapeHtml(str) {
+  const div = document.createElement("div");
+  div.textContent = str ?? "";
+  return div.innerHTML;
+}
+
+function renderRunbookBody(rb) {
+  let html = "";
+  html += `<div class="sec-label">trigger_conditions</div>${renderChips(rb.trigger_conditions)}`;
+  html += `<div class="sec-label">applicable_systems</div>${renderChips(rb.applicable_systems)}`;
+  html += `<div class="sec-label">diagnosis_steps</div>${renderSteps(rb.diagnosis_steps) || '<span class="chip">none recorded</span>'}`;
+  html += `<div class="sec-label">remediation_steps</div>${renderSteps(rb.remediation_steps) || '<span class="chip">none recorded</span>'}`;
+  if (rb.preventive_recommendations && rb.preventive_recommendations.length) {
+    html += `<div class="sec-label">preventive_recommendations</div>
+      <ul class="plain-list">${rb.preventive_recommendations.map(p => `<li>${escapeHtml(p)}</li>`).join("")}</ul>`;
+  }
+  if (rb.escalation_path) {
+    html += `<div class="sec-label">escalation</div><div class="escalation-box">${escapeHtml(rb.escalation_path)}</div>`;
+  }
+  html += `<div class="sec-label">tags</div>${renderChips(rb.tags, "tag")}`;
+  return html;
+}
+
+function exportLinks(runbookId) {
+  return `
+    <a class="raw-link" href="${API_BASE}/runbooks/${runbookId}/markdown" target="_blank" rel="noopener">View markdown ↗</a>
+    <a class="raw-link pdf" href="${API_BASE}/runbooks/${runbookId}/pdf" target="_blank" rel="noopener">Download PDF ↓</a>
+  `;
+}
+
+document.getElementById("submitBtn").addEventListener("click", generateRunbook);
+
+let pipelineInterval = null;
+
+function startPipelineAnimation() {
+  const stages = document.querySelectorAll("#pipelineStages .pstage");
+  stages.forEach(s => s.classList.remove("active", "done"));
+  let idx = 0;
+  stages[0].classList.add("active");
+  pipelineInterval = setInterval(() => {
+    if (idx >= stages.length - 1) { clearInterval(pipelineInterval); return; }
+    stages[idx].classList.remove("active");
+    stages[idx].classList.add("done");
+    idx++;
+    stages[idx].classList.add("active");
+  }, 750);
+}
+
+function finishPipelineAnimation() {
+  if (pipelineInterval) clearInterval(pipelineInterval);
+  document.querySelectorAll("#pipelineStages .pstage").forEach(s => {
+    s.classList.remove("active");
+    s.classList.add("done");
+  });
+}
+
+async function generateRunbook() {
+  const ticket_text = document.getElementById("ticket_text").value.trim();
+  if (!ticket_text) { alert("Ticket text is required"); return; }
+
+  showGenScreen("loading");
+  startPipelineAnimation();
+
+  try {
+    const res = await fetch(`${API_BASE}/generate-runbook`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        raw_incident: {
+          ticket_text,
+          postmortem_text: document.getElementById("postmortem_text").value.trim() || null,
+          log_snippets: document.getElementById("log_snippets").value.trim() || null,
+        },
+        force_new: false,
+      }),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    const data = await res.json();
+    finishPipelineAnimation();
+    document.getElementById("output").innerHTML = renderGenerateResult(data);
+    setTimeout(() => showGenScreen("result"), 400);
+  } catch (err) {
+    finishPipelineAnimation();
+    document.getElementById("output").innerHTML = `<div class="error-box">ERROR: ${escapeHtml(err.message)}</div>`;
+    setTimeout(() => showGenScreen("result"), 300);
+  }
+}
+
+function renderGenerateResult(data) {
+  const rb = data.runbook;
+  const statusLed = data.matched_existing
+    ? `<span class="led matched"><span class="dot"></span>Matched existing</span>`
+    : `<span class="led new"><span class="dot"></span>New runbook</span>`;
+
+  let scoresHtml = "";
+  if (data.similarity_scores && data.similarity_scores.length) {
+    scoresHtml = `<details class="sim-scores">
+      <summary>similarity_scores (${data.similarity_scores.length}) — dedup threshold 0.75</summary>
+      ${data.similarity_scores.map(([id, score]) => `
+        <div class="score-row ${score >= 0.75 ? 'pass' : ''}"><span>${id}</span><b>${score.toFixed(3)}</b></div>
+      `).join("")}
+    </details>`;
+  }
+
+  return `
+    <div class="rb">
+      <div class="rb-head">
+        <div class="rb-head-top">${statusLed}</div>
+        <div class="rb-title">${escapeHtml(rb.title)}</div>
+        <div class="rb-meta">
+          <span><b>ID</b> ${rb.runbook_id}</span>
+          <span><b>Version</b> ${rb.version}</span>
+          ${rb.severity_guidance ? `<span>${escapeHtml(rb.severity_guidance)}</span>` : ""}
+        </div>
+        ${scoresHtml}
+      </div>
+      <div class="rb-body">${renderRunbookBody(rb)}</div>
+      <div class="rb-footer">${exportLinks(rb.runbook_id)}</div>
+    </div>`;
+}
+
+async function loadBrowse() {
+  const list = document.getElementById("browseList");
+  list.innerHTML = `<div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>`;
+  try {
+    const res = await fetch(`${API_BASE}/runbooks`);
+    if (!res.ok) throw new Error(await res.text());
+    allRunbooks = await res.json();
+    browseLoaded = true;
+    renderBrowseList(allRunbooks);
+  } catch (err) {
+    list.innerHTML = `<div class="error-box">ERROR: ${escapeHtml(err.message)}</div>`;
+  }
+}
+
+document.getElementById("searchInput").addEventListener("input", (e) => {
+  const q = e.target.value.trim().toLowerCase();
+  if (!q) { renderBrowseList(allRunbooks); return; }
+  const filtered = allRunbooks.filter(rb => {
+    const haystack = [
+      rb.title, ...(rb.tags || []), ...(rb.trigger_conditions || []), ...(rb.applicable_systems || []),
+    ].join(" ").toLowerCase();
+    return haystack.includes(q);
+  });
+  renderBrowseList(filtered);
+});
+
+function renderBrowseList(runbooks) {
+  const list = document.getElementById("browseList");
+  const count = document.getElementById("searchCount");
+  count.textContent = `${runbooks.length} of ${allRunbooks.length}`;
+
+  if (!runbooks.length) {
+    list.innerHTML = `<div class="empty-state"><div class="glyph">∅</div>no runbooks match this filter</div>`;
+    return;
+  }
+
+  list.innerHTML = runbooks.map((rb, i) => {
+    const sev = sevClass(rb.severity_guidance ? extractSevWord(rb.severity_guidance) : null);
+    return `
+    <div class="rb-card" data-idx="${i}">
+      <div class="rb-card-head">
+        <div>
+          <div class="rb-card-title-row">
+            <span class="rb-card-title">${escapeHtml(rb.title)}</span>
+            <span class="sev ${sev}">${sev === "unknown" ? "unspecified" : sev}</span>
+          </div>
+          <div class="rb-card-sub">${rb.runbook_id} · v${rb.version} · ${(rb.tags || []).slice(0,4).join(", ")}</div>
+        </div>
+        <span class="chevron">▸</span>
+      </div>
+      <div class="rb-card-detail">
+        <div class="rb-body">${renderRunbookBody(rb)}</div>
+        <div class="rb-footer">${exportLinks(rb.runbook_id)}</div>
+      </div>
+    </div>`;
+  }).join("");
+
+  document.querySelectorAll(".rb-card-head").forEach(head => {
+    head.addEventListener("click", () => {
+      head.closest(".rb-card").classList.toggle("open");
+    });
+  });
+}
+</script>
+</body>
+</html>

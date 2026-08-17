@@ -1,0 +1,38 @@
+{
+  "incident_id": "inc_fd325846",
+  "title": "Checkout TLS Certificate Expiry Outage",
+  "symptoms": [
+    "checkout.example.com returning SSL handshake errors",
+    "Browsers showing \"certificate expired\" warnings",
+    "all customer traffic to checkout affected"
+  ],
+  "systems_affected": [
+    "checkout.example.com"
+  ],
+  "severity": "critical",
+  "root_cause": "The TLS certificate expired because the auto-renewal cron job had been silently failing for three weeks due to an updated API token that was not updated in the job, and certificate expiry was not monitored directly.",
+  "diagnostic_steps_taken": [
+    "Received customer reports of certificate expired browser warnings",
+    "On-call paged via customer support escalation"
+  ],
+  "remediation_actions": [
+    "Emergency renewal done manually",
+    "New certificate deployed",
+    "Web server config reloaded"
+  ],
+  "commands_or_queries_used": [],
+  "lessons_identified": [
+    "Certificate expiry itself was never monitored directly; outage was found via customer-facing errors rather than proactive detection",
+    "No alerting on the renewal cron job's failure state, leading to three weeks of silent failures going completely unnoticed",
+    "Renewal cron job failed due to a changed API token that nobody updated after a routine credential rotation",
+    "Cron job failures were only logged to an unmonitored file and not sent to any alert channel"
+  ],
+  "tags": [
+    "tls",
+    "certificate",
+    "expiry",
+    "checkout",
+    "cron",
+    "outage"
+  ]
+}

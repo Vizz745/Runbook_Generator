@@ -1,0 +1,81 @@
+{
+  "runbook_id": "rb_fb7fbda5",
+  "title": "Handling TLS Certificate Expiry and Renewal Failures",
+  "trigger_conditions": [
+    "checkout.example.com returning SSL handshake errors",
+    "Browsers showing certificate expired warnings",
+    "Customer traffic to checkout affected by TLS errors",
+    "payments.example.com showing certificate errors in browsers, all payment traffic blocked starting at 03:14"
+  ],
+  "applicable_systems": [
+    "checkout.example.com",
+    "renew-cert-checkout cron job"
+  ],
+  "severity_guidance": "Critical severity; treat immediately as customer-facing traffic is entirely impacted.",
+  "diagnosis_steps": [
+    {
+      "step_number": 1,
+      "action": "Verify TLS certificate expiration and handshake status on the affected domain using available network tools or browser checks.",
+      "validation": "Confirm the certificate validity dates show the expired status.",
+      "rollback": null
+    },
+    {
+      "step_number": 2,
+      "action": "Review the logs of the certificate renewal cron job for execution errors or authentication failures.",
+      "validation": "Identify error logs indicating API token authorization failures or renewal script exceptions.",
+      "rollback": null
+    },
+    {
+      "step_number": 3,
+      "action": "Manually check the certificate actually being served on the live endpoint and compare it against the certificate store on disk to detect discrepancies caused by a failure to reload the service.",
+      "validation": "Ensure the live certificate matches the newly renewed file on disk.",
+      "rollback": null
+    }
+  ],
+  "remediation_steps": [
+    {
+      "step_number": 1,
+      "action": "Perform an emergency manual certificate renewal and obtain the new certificate files.",
+      "validation": "Confirm new certificate files are successfully generated with valid future expiration dates.",
+      "rollback": null
+    },
+    {
+      "step_number": 2,
+      "action": "Deploy the new certificate to the web server and reload the web server configuration.",
+      "validation": "Verify via browser or TLS check that checkout.example.com serves the valid, non-expired certificate and SSL handshake succeeds.",
+      "rollback": "Revert to the previous certificate configuration and reload the web server if the new configuration causes syntax errors or fails to start."
+    },
+    {
+      "step_number": 3,
+      "action": "Manually reload or restart the web server/load balancer process after a certificate renewal so it picks up the new certificate from disk.",
+      "validation": "Verify the live endpoint is serving the updated certificate.",
+      "rollback": null
+    }
+  ],
+  "preventive_recommendations": [
+    "Implement proactive monitoring and alerts for TLS certificate expiration before the certificate expires.",
+    "Configure monitoring for cron job failures to alert directly to an active channel instead of unmonitored local log files.",
+    "Establish a process to update dependent API tokens and credentials immediately following routine credential rotations.",
+    "Update the renewal script to automatically include a command to reload or restart the web server/load balancer process.",
+    "Implement automated checks to compare the certificate actually being served live against the certificate on disk."
+  ],
+  "escalation_path": "Escalate to the infrastructure or security on-call team if manual renewal or deployment fails.",
+  "related_incident_ids": [],
+  "source_incident_ids": [
+    "inc_f729648e",
+    "inc_579891dd",
+    "inc_61a5db7b",
+    "inc_fd325846"
+  ],
+  "tags": [
+    "tls",
+    "certificate",
+    "expiry",
+    "cron",
+    "ssl",
+    "certificate-reload",
+    "stale-certificate"
+  ],
+  "created_at": "2026-07-24T08:00:36.943061",
+  "version": 4
+}
